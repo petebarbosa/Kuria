@@ -1,5 +1,20 @@
 require "test_helper"
 
+# Capybara 3.40 resets the browser with origin "*", which Chrome 158+ rejects. Clear all cookies, and the
+# remaining storage of the only origin these tests visit. Remove once a Capybara release fixes
+# https://github.com/teamcapybara/capybara/issues/2865.
+module ResetStorageWithoutWildcardOrigin
+  private
+    def execute_cdp(cmd, params = {})
+      return super unless cmd == "Storage.clearDataForOrigin" && params[:origin] == "*"
+
+      types = params[:storageTypes].split(",")
+      super("Network.clearBrowserCookies") if types.delete("cookies")
+      super(cmd, params.merge(origin: Capybara.current_session.server.base_url, storageTypes: types.join(","))) if types.any?
+    end
+end
+Capybara::Selenium::Driver::ChromeDriver.prepend(ResetStorageWithoutWildcardOrigin)
+
 class ApplicationSystemTestCase < ActionDispatch::SystemTestCase
   setup do
     Capybara.default_max_wait_time = 5
