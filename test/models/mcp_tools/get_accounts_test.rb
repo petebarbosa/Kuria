@@ -22,6 +22,13 @@ class McpTools::GetAccountsTest < ActiveSupport::TestCase
     assert parsed["accounts"].any? { |a| a["name"] == "MCP checking" }
   end
 
+  test "returns the account id" do
+    result = McpTools::GetAccounts.call(family_id: @family.id, server_context: {})
+
+    parsed = JSON.parse(result.content.first[:text])
+    assert_equal @account.id, parsed["accounts"].find { |a| a["name"] == "MCP checking" }["id"]
+  end
+
   test "returns error for invalid family_id" do
     result = McpTools::GetAccounts.call(
       family_id: "nonexistent-uuid",

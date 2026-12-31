@@ -7,6 +7,7 @@ class McpTools::GetTransactions < MCP::Tool
     Query user financial transactions with filters. Returns paginated results.
     Required: family_id, page, order.
     Optional: search, start_date (YYYY-MM-DD), end_date (YYYY-MM-DD), accounts, categories, merchants, tags, amount, amount_operator.
+    All ids are strings, as the write tools expect. Each transaction includes entry_id (use as entry_id in update_transaction), account_id, category_id, merchant_id (only for the family's own merchants) and tag_ids; use get_categories, get_merchants and get_tags to resolve them.
     Response includes: transactions array, total_results, page, page_size, total_pages, total_income, total_expenses.
   DESC
 
@@ -53,14 +54,19 @@ class McpTools::GetTransactions < MCP::Tool
     normalized = paginated_transactions.map do |txn|
       entry = txn.entry
       {
+        entry_id: entry.id.to_s,
         date: entry.date,
         amount: entry.amount.abs,
         currency: entry.currency,
         formatted_amount: entry.amount_money.abs.format,
         classification: entry.amount < 0 ? "income" : "expense",
+        account_id: entry.account_id,
         account: entry.account.name,
+        category_id: txn.category_id&.to_s,
         category: txn.category&.name,
+        merchant_id: (txn.merchant_id.to_s if txn.merchant.is_a?(FamilyMerchant)),
         merchant: txn.merchant&.name,
+        tag_ids: txn.tags.map { |tag| tag.id.to_s },
         tags: txn.tags.map(&:name),
         is_transfer: txn.transfer?
       }

@@ -2,6 +2,9 @@ class Mcp::ToolRegistry
   READ_TOOL_CLASSES = [
     McpTools::GetAccounts,
     McpTools::GetTransactions,
+    McpTools::GetCategories,
+    McpTools::GetMerchants,
+    McpTools::GetTags,
     McpTools::GetBalanceSheet,
     McpTools::GetIncomeStatement
   ].freeze
