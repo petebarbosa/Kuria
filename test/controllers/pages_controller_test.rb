@@ -10,6 +10,11 @@ class PagesControllerTest < ActionDispatch::IntegrationTest
     assert_response :ok
   end
 
+  test "feedback points to this project's issues in every hosting mode" do
+    assert_feedback_channels
+    with_self_hosting { assert_feedback_channels }
+  end
+
   test "changelog" do
     VCR.use_cassette("git_repository_provider/fetch_latest_release_notes") do
       get changelog_path
@@ -47,4 +52,16 @@ class PagesControllerTest < ActionDispatch::IntegrationTest
     assert_select "h2", text: "Test Release"
     # Should not crash even with nil values
   end
+
+  private
+    def assert_feedback_channels
+      get feedback_path
+      assert_response :ok
+      assert_select "main a[target=_blank]", count: 2
+      assert_select "main a[target=_blank][href^='https://github.com/petebarbosa/Kuria/issues/new']", count: 2
+
+      get root_path
+      assert_select "[data-testid=user-menu] a[href='#{feedback_path}']"
+      assert_select "a[href*=discord]", count: 0
+    end
 end
