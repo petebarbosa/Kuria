@@ -300,9 +300,11 @@ class ChatsTest < ApplicationSystemTestCase
     @user.chats.create!(title: "Oldest reachable chat", created_at: 2.days.ago)
 
     [ [ 390, 844 ], [ 1280, 700 ] ].each do |width, height|
-      page.driver.browser.manage.window.resize_to(width, height)
+      # The launcher only exists on large screens, so open the panel before shrinking.
+      page.driver.browser.manage.window.resize_to(1400, 1400)
       visit root_url(chat_view: "all")
       open_chat_panel
+      page.driver.browser.manage.window.resize_to(width, height)
       assert_selector "#chat-container h1", text: "Chats"
 
       last_chat = page.evaluate_script(<<~JS)
@@ -353,12 +355,40 @@ class ChatsTest < ApplicationSystemTestCase
     page.driver.browser.manage.window.resize_to(1400, 1400)
   end
 
-  test "panel fills the viewport on a mobile screen" do
+  test "small screens reach the assistant from the bottom navigation instead of the launcher" do
+    @user.update!(ai_enabled: true)
+    visit root_url
+    assert_selector "[data-chat-panel-target='launcher']"
+
     page.driver.browser.manage.window.resize_to(390, 844)
+    assert_no_selector "[data-chat-panel-target='launcher']"
+
+    click_link "Assistant"
+    assert_current_path chats_path
+    assert_selector "main h1", text: "Chats"
+  ensure
+    page.driver.browser.manage.window.resize_to(1400, 1400)
+  end
+
+  test "small screens can enable AI from the assistant page" do
+    @user.update!(ai_enabled: false)
+    page.driver.browser.manage.window.resize_to(390, 844)
+
+    visit chats_url
+    click_button "Enable Kuria AI"
+
+    assert_current_path root_path
+    assert @user.reload.ai_enabled
+  ensure
+    page.driver.browser.manage.window.resize_to(1400, 1400)
+  end
+
+  test "panel fills the viewport on a mobile screen" do
     @user.update!(ai_enabled: true)
 
     visit root_url
     open_chat_panel
+    page.driver.browser.manage.window.resize_to(390, 844)
 
     bounds = page.evaluate_script(<<~JS)
       (() => {
@@ -391,6 +421,11 @@ class ChatsTest < ApplicationSystemTestCase
     @user.chats.destroy_all
 
     [ [ 1280, 357 ], [ 844, 390 ] ].each do |width, height|
+      # The launcher only exists on large screens, so open the panel before shrinking.
+      page.driver.browser.execute_cdp("Emulation.clearDeviceMetricsOverride")
+      visit root_url(chat_view: "new")
+      open_chat_panel
+
       # Pin the CSS viewport exactly: resizing the browser window also resizes
       # its chrome, so it cannot reproduce the reported 1280x357 viewport.
       page.driver.browser.execute_cdp(
@@ -400,8 +435,6 @@ class ChatsTest < ApplicationSystemTestCase
         deviceScaleFactor: 1,
         mobile: false
       )
-      visit root_url(chat_view: "new")
-      open_chat_panel
 
       geometry = page.evaluate_script(<<~JS)
         (() => {
