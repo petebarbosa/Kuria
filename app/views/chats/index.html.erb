@@ -1,4 +1,4 @@
-<div data-controller="chat hotkey">
+<div class="relative min-h-full" data-controller="chat hotkey">
   <%= turbo_frame_tag chat_frame do %>
     <div class="flex h-full flex-col overflow-y-auto md:p-4">
       <% if @chats.any? %>
@@ -27,6 +27,12 @@
           <%= render "messages/chat_form" %>
         </div>
       <% end %>
+    </div>
+  <% end %>
+  <%# Outside the frame: the floating panel, which replaces this page on large screens, has its own consent overlay. %>
+  <% unless Current.user.ai_enabled? %>
+    <div class="absolute inset-0 z-10 flex flex-col items-center justify-center bg-surface/80 p-4 backdrop-blur-lg lg:hidden">
+      <%= render "chats/ai_consent" %>
     </div>
   <% end %>
 </div>
