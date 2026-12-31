@@ -122,7 +122,7 @@ Kuria exposes a stateless MCP endpoint at `/mcp` (stateless `POST`; `GET` return
 
 Authentication uses Doorkeeper OAuth for a signed-in user and their family. Every call needs a token with the exact `mcp` scope; read tools require `mcp read`, and write tools require `mcp read_write` (`read_write` implies `read` but not `mcp`). API/mobile tokens without `mcp` are rejected. There is no global bearer-token fallback. In production, set `APP_DOMAIN` to the canonical public host: it feeds the endpoint's Host/Origin allowlist and email links.
 
-The catalog exposes nine tools: four read tools, four prepare-write tools, and `confirm_action`. The exchange-rate update tool (`upsert_exchange_rates`) is not exposed, and legacy pending actions of that type cannot be confirmed. Write calls only prepare a 10-minute pending action; confirmation records the real family user and the audit result.
+The catalog exposes twelve tools: seven read tools, four prepare-write tools, and `confirm_action`. The exchange-rate update tool (`upsert_exchange_rates`) is not exposed, and legacy pending actions of that type cannot be confirmed. Write calls only prepare a 10-minute pending action; confirmation records the real family user and the audit result.
 
 See [Connecting OpenCode to the Kuria MCP server](mcp.md) for OAuth/PKCE setup, the OpenCode V2 client config, revocation, and current limitations, including the absence of automatic discovery, dynamic client registration, or refresh with `oauth: false`.
 

@@ -29,12 +29,15 @@ Authorization: Bearer <user-family-oauth-token>
 
 ## Tools and scopes
 
-Kuria publishes nine tools. Read tools require `read`; write tools require `read_write`. Both kinds also require the exact `mcp` scope. `read_write` implies `read`, but it never implies `mcp`.
+Kuria publishes twelve tools. Read tools require `read`; write tools require `read_write`. Both kinds also require the exact `mcp` scope. `read_write` implies `read`, but it never implies `mcp`.
 
 | Tool | Kind | Required scope | Purpose |
 | --- | --- | --- | --- |
-| `get_accounts` | Read | `mcp read` | Accounts and balance history for the authenticated family |
-| `get_transactions` | Read | `mcp read` | Paginated family transactions |
+| `get_accounts` | Read | `mcp read` | Accounts (with ids) and balance history for the authenticated family |
+| `get_transactions` | Read | `mcp read` | Paginated family transactions, including entry, account, category, merchant and tag ids |
+| `get_categories` | Read | `mcp read` | Categories with ids, classification and parent |
+| `get_merchants` | Read | `mcp read` | The family's own merchants with ids |
+| `get_tags` | Read | `mcp read` | Tags with ids |
 | `get_balance_sheet` | Read | `mcp read` | Net worth, assets, and liabilities |
 | `get_income_statement` | Read | `mcp read` | Income and expense totals by category |
 | `create_transaction` | Prepare write | `mcp read_write` | Prepare a transaction proposal |

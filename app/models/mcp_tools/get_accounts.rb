@@ -1,7 +1,7 @@
 class McpTools::GetAccounts < MCP::Tool
   tool_name "get_accounts"
 
-  description "Get all accounts for a family with current and historical balances. Returns account names, balances, types, classifications, and monthly balance history."
+  description "Get all accounts for a family with current and historical balances. Returns account ids (use as account_id in create_transaction), names, balances, types, classifications, and monthly balance history."
 
   input_schema(
     properties: {
@@ -17,6 +17,7 @@ class McpTools::GetAccounts < MCP::Tool
       as_of_date: Date.current,
       accounts: family.accounts.includes(:balances).map do |account|
         {
+          id: account.id,
           name: account.name,
           balance: account.balance,
           currency: account.currency,

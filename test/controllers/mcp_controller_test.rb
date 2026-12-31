@@ -71,7 +71,7 @@ class McpControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
   end
 
-  test "lists nine tools without exchange rates or server scope fields" do
+  test "lists twelve tools without exchange rates or server scope fields" do
     initialize_session(token: @read_token)
     tools = list_tools(token: @read_token)
 
@@ -84,7 +84,10 @@ class McpControllerTest < ActionDispatch::IntegrationTest
         create_transaction
         get_accounts
         get_balance_sheet
+        get_categories
         get_income_statement
+        get_merchants
+        get_tags
         get_transactions
         update_transaction
       ].sort,
@@ -127,6 +130,70 @@ class McpControllerTest < ActionDispatch::IntegrationTest
     assert_equal false, transactions_body.dig("result", "isError")
     assert_includes result_text(transactions_body), own_account.name
     refute_includes result_text(transactions_body), foreign_account.name
+  end
+
+  test "read tools return ids that only exist in the authenticated family" do
+    account = create_account(name: "Ids account")
+    entry = create_entry(account: account)
+    category = @family.categories.create!(name: "Ids category")
+    merchant = @family.merchants.create!(name: "Ids merchant")
+    tag = @family.tags.create!(name: "Ids tag")
+    foreign_family = families(:empty)
+    foreign_category = foreign_family.categories.create!(name: "Foreign ids category")
+    foreign_merchant = foreign_family.merchants.create!(name: "Foreign ids merchant")
+    foreign_tag = foreign_family.tags.create!(name: "Foreign ids tag")
+
+    accounts = result_json(call_tool("get_accounts", {}, token: @read_token))
+    assert_equal account.id, accounts["accounts"].find { |a| a["name"] == account.name }["id"]
+
+    transactions = result_json(call_tool("get_transactions", { "page" => 1, "order" => "desc" }, token: @read_token))
+    transaction = transactions["transactions"].find { |t| t["entry_id"] == entry.id.to_s }
+    assert_equal account.id, transaction["account_id"]
+
+    { "get_categories" => [ "categories", category, foreign_category ],
+      "get_merchants" => [ "merchants", merchant, foreign_merchant ],
+      "get_tags" => [ "tags", tag, foreign_tag ] }.each do |tool, (key, own, foreign)|
+      body = call_tool(tool, {}, token: @read_token)
+
+      assert_equal false, body.dig("result", "isError"), tool
+      ids = result_json(body).fetch(key).map { |r| r["id"] }
+      assert_includes ids, own.id.to_s, tool
+      refute_includes ids, foreign.id.to_s, tool
+    end
+  end
+
+  test "ids from read tools drive the write flow end to end" do
+    account = create_account(name: "Flow account")
+    category = @family.categories.create!(name: "Flow category")
+    merchant = @family.merchants.create!(name: "Flow merchant")
+
+    accounts = result_json(call_tool("get_accounts", {}, token: @write_token))
+    account_id = accounts["accounts"].find { |a| a["name"] == "Flow account" }["id"]
+    category_id = result_json(call_tool("get_categories", {}, token: @write_token))["categories"].find { |c| c["name"] == "Flow category" }["id"]
+    merchant_id = result_json(call_tool("get_merchants", {}, token: @write_token))["merchants"].find { |m| m["name"] == "Flow merchant" }["id"]
+
+    create_body = call_tool(
+      "create_transaction",
+      { "account_id" => account_id, "date" => Date.current.to_s, "name" => "Flow created", "amount" => "5.00", "category_id" => category_id, "merchant_id" => merchant_id },
+      token: @write_token
+    )
+    assert_equal false, create_body.dig("result", "isError"), result_text(create_body)
+    confirm(create_body)
+
+    listed = result_json(call_tool("get_transactions", { "page" => 1, "order" => "desc" }, token: @write_token))["transactions"]
+    created = listed.find { |t| t["account_id"] == account.id }
+    assert_equal category.id.to_s, created["category_id"]
+    assert_equal merchant.id.to_s, created["merchant_id"]
+
+    update_body = call_tool(
+      "update_transaction",
+      { "entry_id" => created["entry_id"], "name" => "Flow renamed" },
+      token: @write_token
+    )
+    assert_equal false, update_body.dig("result", "isError")
+    confirm(update_body)
+
+    assert_equal "Flow renamed", Entry.find(created["entry_id"]).name
   end
 
   test "rejects model supplied scope and unknown arguments before execution" do
@@ -534,6 +601,16 @@ class McpControllerTest < ActionDispatch::IntegrationTest
       }
       headers["Authorization"] = "Bearer #{token}" if token
       headers
+    end
+
+    def confirm(prepare_body)
+      pending_id = result_text(prepare_body)[/pending_action_id:\s*([0-9a-f-]{36})/, 1]
+      body = call_tool("confirm_action", { "pending_action_id" => pending_id }, token: @write_token)
+      assert_equal false, body.dig("result", "isError")
+    end
+
+    def result_json(body)
+      JSON.parse(result_text(body))
     end
 
     def result_text(body)
